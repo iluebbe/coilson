@@ -21,7 +21,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     outputs:
-      has_compiler: ${{ steps.pin.outputs.has_compiler }}
+      can_prove: ${{ steps.prove.outputs.can_prove }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -33,19 +33,23 @@ jobs:
         env:
           CASES: ${{ github.event_name == 'schedule' && 300000 || 20000 }}
         run: python3 tests/logic.py --bugs --cases "$CASES" --serde "$RUNNER_TEMP/serde/release/serde-oracle"
-      - name: See whether there is a compiler
-        id: pin
+      # GitHub's machines have 16 GB for public repositories, and 8 GB for private ones.
+      - name: See whether proofs can be checked here
+        id: prove
         run: |
           source toolchain/pin.env
-          if [ "$RATTLE_SHA256" ]; then
-            echo "has_compiler=true" >> "$GITHUB_OUTPUT"
-          else
+          memory=$(awk '/^MemTotal/ { print $2 }' /proc/meminfo)
+          if [ -z "$RATTLE_SHA256" ]; then
             echo "::warning::No proof is checked here, as toolchain/pin.env has no compiler yet."
+          elif [ "$memory" -lt 14000000 ]; then
+            echo "::warning::No proof is checked here, as Rattle needs 16 GB of memory. Run ci/prove_locally.sh."
+          else
+            echo "can_prove=true" >> "$GITHUB_OUTPUT"
           fi
 
   verify:
     needs: logic
-    if: needs.logic.outputs.has_compiler == 'true'
+    if: needs.logic.outputs.can_prove == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     steps:

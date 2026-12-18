@@ -32,11 +32,11 @@ It gives a tree. It can't fill your own structs, as serde does.
 - [ ] Prove the contracts
 - [ ] Prove that reading gives back what was written
 - [ ] Say where in the text an error is
-- [ ] Pin the compiler's hash in [`toolchain/pin.env`](toolchain/pin.env) and publish it as a release, with [`pack_toolchain.sh`](ci/pack_toolchain.sh). Until then CI tests the logic and skips the proofs.
+- [ ] Pin the compiler's hash in [`toolchain/pin.env`](toolchain/pin.env) and publish it as a release, with [`pack_toolchain.sh`](ci/pack_toolchain.sh). Until then no proof is checked.
 
 ## Checks
 
-`ci/verify.sh` runs them all, here as in CI. [`logic.py`](tests/logic.py) needs no Rattle: it takes the contracts out, tests what is left as ordinary Rust, and plants bugs that the tests have to find.
+`ci/verify.sh` runs them all. GitHub's machines are too small for Rattle while this repository is private, so [`prove_locally.sh`](ci/prove_locally.sh) runs it on your own, and can show the result at the commit. [`logic.py`](tests/logic.py) needs no Rattle: it takes the contracts out, tests what is left as ordinary Rust, and plants bugs that the tests have to find.
 
 1. [`check_policy.py`](ci/check_policy.py) refuses build files that skip proofs, assume axioms or call foreign code.
 2. `bazel build //...` checks the proofs.
