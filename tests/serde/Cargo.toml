@@ -1,0 +1,11 @@
+# The second opinion of tests/differential.py. Nothing in coilson depends on it.
+[package]
+name = "serde-oracle"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+serde_json = { version = "=1.0.157", features = ["arbitrary_precision", "preserve_order"] }
+
+[workspace]

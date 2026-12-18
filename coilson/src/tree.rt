@@ -1,0 +1,31 @@
+//! The tree that reading gives.
+
+use crate::number::Number;
+
+/// It loses nothing but spaces and how a string was escaped.
+#[derive(Clone, Drop, PartialEq)]
+pub enum Json {
+    Null,
+    Bool(bool),
+    Number(Number),
+    String(String),
+    Array(Vec<Json>),
+    /// In the order of the text, with every name that occurs twice.
+    Object(Vec<(String, Json)>),
+}
+
+impl Json {
+    /// The last member with this name, as most parsers choose.
+    pub fn get(&self, name: &str) -> Option<&Json> {
+        let Json::Object(members) = self else {
+            return None;
+        };
+        let mut found = None;
+        for (key, value) in members {
+            if key.as_str() == name {
+                found = Some(value);
+            }
+        }
+        found
+    }
+}

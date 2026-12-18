@@ -1,0 +1,52 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "17 2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  policy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: python3 ci/check_policy.py
+
+  verify:
+    needs: policy
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check for AVX2, which Rattle needs
+        run: grep -q -m1 avx2 /proc/cpuinfo
+      - name: Install the pinned toolchain
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ci/install_toolchain.sh "$HOME/rattle"
+      # The library's proofs take most of a first build. Only main's runs can write what others read.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/bazel-disk
+          key: bazel-${{ hashFiles('toolchain/pin.env') }}-${{ github.sha }}
+          restore-keys: bazel-${{ hashFiles('toolchain/pin.env') }}-
+      - run: echo "common --disk_cache=$HOME/bazel-disk" >> user.bazelrc
+      - name: Prove, test and compare
+        env:
+          CASES: ${{ github.event_name == 'schedule' && 1000000 || 20000 }}
+        run: ci/verify.sh

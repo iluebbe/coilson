@@ -1,0 +1,59 @@
+# coilson
+
+JSON from [RFC 8259](https://www.rfc-editor.org/rfc/rfc8259), written in [Rattle](https://github.com/anthropics/rattle), with contracts that say exactly which texts are read, and as what.
+
+```rust
+let json = coilson::read(b"{\"name\": \"coilson\", \"size\": 1.50}")?;
+json.get("size");       // the number 1.50, with every digit
+coilson::write(&json);  // {"name":"coilson","size":1.50}
+```
+
+> [!WARNING]
+> **Nothing here has been proved, and Rattle hasn't checked any of it yet.** So far only the logic is tested, as ordinary Rust. Rattle itself is an unaudited research preview with known holes.
+
+| Function | Is to promise |
+|---|---|
+| `read` | The result is what [`specs/Read.antt`](coilson/specs/Read.antt) gives, and `None` for every other text |
+| `write` | The result is what [`specs/Write.antt`](coilson/specs/Write.antt) gives |
+| Both | `read (write x)` gives `x` back, if it nests no deeper than 128 |
+
+None of them panics. It is as strict as the RFC, and where the RFC leaves a choice:
+
+- **Numbers keep their text**, so none is rounded. `as_i64`, `as_u64` and `as_f64` convert them.
+- **Objects keep their order and repeated names.** `get` takes the last of them.
+- **Strings are UTF-8.** Invalid bytes and half a surrogate pair, like `"\ud834"`, are refused.
+- **Arrays and objects nest up to 128 deep**, so that a hostile text can't use up the stack.
+
+It gives a tree. It can't fill your own structs, as serde does.
+
+## To do
+
+- [ ] Build it with Rattle, and give `array`, `object`, `name` and `string` contracts
+- [ ] Prove the contracts
+- [ ] Prove that reading gives back what was written
+- [ ] Say where in the text an error is
+- [ ] Pin the compiler's hash in [`toolchain/pin.env`](toolchain/pin.env) and publish it as a release. Until then CI fails.
+
+## Checks
+
+`ci/verify.sh` runs them all, here as in CI.
+
+1. [`check_policy.py`](ci/check_policy.py) refuses build files that skip proofs, assume axioms or call foreign code.
+2. `bazel build //...` checks the proofs.
+3. `bazel test //...` runs the RFC's examples.
+4. [`differential.py`](tests/differential.py) runs the executable on the [JSONTestSuite](https://github.com/nst/JSONTestSuite), and compares it with Python's `json` and with `serde_json`. The proofs don't replace this, since Rattle's front end is trusted and not verified.
+
+## Building
+
+You need x86-64 Linux with AVX2 and 16 GiB of memory, Rattle at the commit in `toolchain/pin.env`, and Cargo for the comparison with `serde_json`. Once that file has the compiler's hash:
+
+```sh
+ci/install_toolchain.sh ~/rattle   # writes user.bazelrc
+ci/verify.sh
+```
+
+Without a release, [bootstrap the compiler](https://github.com/anthropics/rattle/blob/main/rattle/README.md#building-from-source) first, which takes hours and 32 GiB of memory.
+
+## License
+
+[Apache License 2.0](LICENSE), the same as Rattle. `tests/json_test_suite.zip` holds `test_parsing` of the JSONTestSuite at commit `1ef36fa`, under its own MIT license.
