@@ -1,3 +1,5 @@
 # AnTT refuses files with CRLF line endings.
 * text=auto eol=lf
 *.zip binary
+# GitHub does not know Rattle, which is a dialect of Rust.
+*.rt linguist-language=Rust

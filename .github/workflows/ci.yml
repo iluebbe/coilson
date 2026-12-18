@@ -5,7 +5,7 @@ on:
     branches: [main]
   pull_request:
   schedule:
-    - cron: "17 2 * * *"
+    - cron: "17 2 * * 1"
   workflow_dispatch:
 
 permissions:
@@ -16,17 +16,36 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  policy:
+  # Needs no compiler from Rattle, so this runs before there is one.
+  logic:
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 60
+    outputs:
+      has_compiler: ${{ steps.pin.outputs.has_compiler }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - run: python3 ci/check_policy.py
+      - name: Build the comparison with serde_json
+        run: cargo build --quiet --release --locked --manifest-path tests/serde/Cargo.toml --target-dir "$RUNNER_TEMP/serde"
+      - name: Test the logic as ordinary Rust, and plant bugs
+        env:
+          CASES: ${{ github.event_name == 'schedule' && 300000 || 20000 }}
+        run: python3 tests/logic.py --bugs --cases "$CASES" --serde "$RUNNER_TEMP/serde/release/serde-oracle"
+      - name: See whether there is a compiler
+        id: pin
+        run: |
+          source toolchain/pin.env
+          if [ "$RATTLE_SHA256" ]; then
+            echo "has_compiler=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::No proof is checked here, as toolchain/pin.env has no compiler yet."
+          fi
 
   verify:
-    needs: policy
+    needs: logic
+    if: needs.logic.outputs.has_compiler == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     steps:
