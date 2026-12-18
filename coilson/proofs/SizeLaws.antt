@@ -1,0 +1,39 @@
+-- What a tree holds is smaller than the tree.
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌<◌, ◌≤◌
+from Rattle.coilson.crate.invariants.Sizes use size, size_of_items, size_of_members
+from Rattle.coilson.types use
+    Array, Object, tree-Json as Json, tree-Json-Object-pair-list as Members,
+    tree-Json-Object-pair-list-cons as member-cons, tree-Json-Object-pair-list-nil as member-nil,
+    tree-Json-Object-pair-list-view as Members-view, tree-Json-Object-pair-make as member-make,
+    tree-Json-list as Items, tree-Json-list-cons as item-cons, tree-Json-list-nil as item-nil,
+    tree-Json-list-view as Items-view
+from native.List use get_elem?
+from std.List use List
+from std.Option use some
+from std.Path use ◌≡◌
+
+item-size : (items : Items) (index : ℕ) (item : Json)
+    → get_elem? (Items-view items) index ≡ some item
+    → size item ≤ size_of_items items
+item-size item-nil index item at = absurd cc
+item-size (item-cons first rest) zero item at = grind only at
+item-size (item-cons first rest) (suc index) item at = omega (item-size rest index item at)
+
+pub item-is_smaller : (items : Items) (index : ℕ) (item : Json)
+    → get_elem? (Items-view items) index ≡ some item
+    → size item < size (Array items)
+item-is_smaller items index item at = omega (item-size items index item at)
+
+member-size : (members : Members) (index : ℕ) (it : List ℕ × Json)
+    → get_elem? (Members-view members) index ≡ some it
+    → size it.1 ≤ size_of_members members
+member-size member-nil index it at = absurd cc
+member-size (member-cons (member-make name json) rest) zero it at = grind only at
+member-size (member-cons (member-make name json) rest) (suc index) it at =
+    omega (member-size rest index it at)
+
+pub member-is_smaller : (members : Members) (index : ℕ) (it : List ℕ × Json)
+    → get_elem? (Members-view members) index ≡ some it
+    → size it.1 < size (Object members)
+member-is_smaller members index it at = omega (member-size members index it at)

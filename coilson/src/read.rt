@@ -3,7 +3,10 @@
 use crate::number;
 use crate::tree::Json;
 
-ghost { use Rattle.coilson.specs.Read as twin };
+ghost {
+    use Rattle.coilson.specs.Read as twin
+    from Rattle.core.specs.Text.Utf8 use IsUtf8
+};
 
 /// How deep arrays and objects may nest, so that a hostile text can't use up the stack.
 pub const MAX_DEPTH: u32 = 128;
@@ -11,7 +14,7 @@ pub const MAX_DEPTH: u32 = 128;
 /// Takes exactly the texts of RFC 8259 that are UTF-8 and nest no deeper than `MAX_DEPTH`. Escapes have to
 /// stand for characters, so half a surrogate pair is refused.
 pub fn read(text: &[u8]) -> Option<Json>
-    ensures { twin.Gives twin.AreUtf8 (twin.read text.now) result }
+    ensures { twin.Gives twin.AreUtf8 (twin.read 128 text.now) result }
 {
     let (json, rest) = value(text, MAX_DEPTH)?;
     if skip_space(rest).is_empty() { Some(json) } else { None }
@@ -65,13 +68,17 @@ fn value(text: &[u8], depth: u32) -> Option<(Json, &[u8])>
 }
 
 /// What follows `[`.
-fn array(text: &[u8], depth: u32) -> Option<(Vec<Json>, &[u8])> {
+fn array(text: &[u8], depth: u32) -> Option<(Vec<Json>, &[u8])>
+    ensures {
+        twin.Gives (λ it. twin.ListIsUtf8 it.0) (twin.list 93 (twin.value depth) text.now) (twin.seen result)
+    }
+{
     let mut items = Vec::new();
     if let [b']', rest @ ..] = skip_space(text) {
         return Some((items, rest));
     }
     let mut left = text;
-    loop {
+    'items: loop {
         let (item, rest) = value(left, depth)?;
         items.push(item);
         match skip_space(rest) {
@@ -83,13 +90,17 @@ fn array(text: &[u8], depth: u32) -> Option<(Vec<Json>, &[u8])> {
 }
 
 /// What follows `{`.
-fn object(text: &[u8], depth: u32) -> Option<(Vec<(String, Json)>, &[u8])> {
+fn object(text: &[u8], depth: u32) -> Option<(Vec<(String, Json)>, &[u8])>
+    ensures {
+        twin.Gives (λ it. twin.MemberListIsUtf8 it.0) (twin.list 125 (twin.member (twin.value depth)) text.now) (twin.seen result)
+    }
+{
     let mut members = Vec::new();
     if let [b'}', rest @ ..] = skip_space(text) {
         return Some((members, rest));
     }
     let mut left = text;
-    loop {
+    'members: loop {
         let (name, rest) = name(left)?;
         let (value, rest) = value(rest, depth)?;
         members.push((name, value));
@@ -102,7 +113,9 @@ fn object(text: &[u8], depth: u32) -> Option<(Vec<(String, Json)>, &[u8])> {
 }
 
 /// A member's name and the colon.
-fn name(text: &[u8]) -> Option<(String, &[u8])> {
+fn name(text: &[u8]) -> Option<(String, &[u8])>
+    ensures { twin.Gives (λ it. IsUtf8 it.0) (twin.name text.now) (twin.seen result) }
+{
     let [b'"', rest @ ..] = skip_space(text) else {
         return None;
     };
@@ -114,7 +127,9 @@ fn name(text: &[u8]) -> Option<(String, &[u8])> {
 }
 
 /// What follows the quote that opens a string.
-fn string(text: &[u8]) -> Option<(String, &[u8])> {
+fn string(text: &[u8]) -> Option<(String, &[u8])>
+    ensures { twin.Gives (λ it. IsUtf8 it.0) (twin.quoted text.now) (twin.seen result) }
+{
     let mut bytes = Vec::new();
     let mut left = text;
     while let [byte, rest @ ..] = left {

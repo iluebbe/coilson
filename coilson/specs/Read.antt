@@ -3,7 +3,7 @@
 -- `fuel` only makes the recursion end. The length of the text is enough, as every step takes a byte.
 
 from Prim.Native.Nat use suc, zero, ℕ, ◌*◌, ◌+◌, ◌-◌
-from Rattle.coilson.specs.Number use read as read_number
+from Rattle.coilson.specs.Number use IsNumber, read as read_number
 from Rattle.coilson.types use
     Array, Bool as Truth, Null, Number, Object, String, tree-Json as Json,
     tree-Json-Object-pair as Member, tree-Json-Object-pair-list as Members,
@@ -107,13 +107,17 @@ abbrev pub unescaped :
 unescaped _ none = none
 unescaped more (some it) = onto (encode it.0) (more it.1)
 
--- What follows the quote that opens a string, up to the one that closes it.
+-- Up to the quote that closes the string.
 abbrev pub string : (fuel : ℕ) → List ℕ → Option (List ℕ × List ℕ)
 string zero _ = none
 string (suc _) [] = none
 string (suc fuel) (c ∷ rest) = cond (eqb c 34) (some ([], rest)) (
     cond (eqb c 92) (unescaped (string fuel) (escape rest))
       (cond (ltb c 32) none (onto [ c ] (string fuel rest))))
+
+-- What follows the quote that opens a string.
+abbrev pub quoted : List ℕ → Option (List ℕ × List ℕ)
+quoted text = string (length text) text
 
 -- ---- Trees
 
@@ -146,34 +150,43 @@ abbrev pub items : {A : Type 0} (close : ℕ) (item : List ℕ → Option (A × 
 items _ _ zero _ = none
 items close item (suc fuel) text = continued close (items close item fuel) (item text)
 
+abbrev pub closed :
+    {A : Type 0} → Option (List ℕ) → Option (List A × List ℕ) → Option (List A × List ℕ)
+closed (some rest) _ = some ([], rest)
+closed none filled = filled
+
 -- What follows the bracket that opens a list. Only an empty list may close at once.
 abbrev pub list : {A : Type 0} (close : ℕ) (item : List ℕ → Option (A × List ℕ))
     → List ℕ
     → Option (List A × List ℕ)
-list close item text = elim (after [ close ] (skip_space text)) [
-  | some rest ↦ some ([], rest)
-  | none ↦ items close item (length text) text
-]
-
-abbrev pub valued : (value : List ℕ → Option (Json × List ℕ)) (name : List ℕ)
-    → Option (List ℕ)
-    → Option ((List ℕ × Json) × List ℕ)
-valued _ _ none = none
-valued value name (some rest) = made (λ json. (name, json)) (value rest)
-
-abbrev pub named : (value : List ℕ → Option (Json × List ℕ))
-    → Option (List ℕ × List ℕ)
-    → Option ((List ℕ × Json) × List ℕ)
-named _ none = none
-named value (some it) = valued value it.0 (after [ 58 ] (skip_space it.1))
+list close item text =
+    closed (after [ close ] (skip_space text)) (items close item (length text) text)
 
 abbrev pub opened : Option (List ℕ) → Option (List ℕ × List ℕ)
 opened none = none
-opened (some rest) = string (length rest) rest
+opened (some rest) = quoted rest
+
+abbrev pub named : (name : List ℕ) → Option (List ℕ) → Option (List ℕ × List ℕ)
+named _ none = none
+named name (some rest) = some (name, rest)
+
+abbrev pub before_colon : Option (List ℕ × List ℕ) → Option (List ℕ × List ℕ)
+before_colon none = none
+before_colon (some it) = named it.0 (after [ 58 ] (skip_space it.1))
+
+-- A member's name and the colon.
+abbrev pub name : List ℕ → Option (List ℕ × List ℕ)
+name text = before_colon (opened (after [ 34 ] (skip_space text)))
+
+abbrev pub valued : (value : List ℕ → Option (Json × List ℕ))
+    → Option (List ℕ × List ℕ)
+    → Option ((List ℕ × Json) × List ℕ)
+valued _ none = none
+valued value (some it) = made (λ json. (it.0, json)) (value it.1)
 
 abbrev pub member :
     (value : List ℕ → Option (Json × List ℕ)) → List ℕ → Option ((List ℕ × Json) × List ℕ)
-member value text = named value (opened (after [ 34 ] (skip_space text)))
+member value text = valued value (name text)
 
 -- A value that isn't an array or an object, after any spaces.
 abbrev pub scalar : List ℕ → Option (Json × List ℕ)
@@ -181,7 +194,7 @@ scalar [] = none
 scalar (c ∷ rest) = cond (eqb c 110) (constant Null (after [ 117, 108, 108 ] rest)) (
     cond (eqb c 116) (constant (Truth true) (after [ 114, 117, 101 ] rest)) (
       cond (eqb c 102) (constant (Truth false) (after [ 97, 108, 115, 101 ] rest)) (
-        cond (eqb c 34) (made String (string (length rest) rest))
+        cond (eqb c 34) (made String (quoted rest))
           (made (λ text. Number (record { text = text })) (read_number (c ∷ rest))))))
 
 abbrev pub nested : (value : List ℕ → Option (Json × List ℕ)) → List ℕ → Option (Json × List ℕ)
@@ -196,14 +209,18 @@ abbrev pub value : (depth : ℕ) → List ℕ → Option (Json × List ℕ)
 value zero text = scalar (skip_space text)
 value (suc depth) text = nested (value depth) (skip_space text)
 
+abbrev pub ended : Json → List ℕ → Option Json
+ended json [] = some json
+ended _ (_ ∷ _) = none
+
 abbrev pub alone : Option (Json × List ℕ) → Option Json
 alone none = none
-alone (some it) = elim (skip_space it.1) [ [] ↦ some it.0 | _ ∷ _ ↦ none ]
+alone (some it) = ended it.0 (skip_space it.1)
 
 abbrev pub read : (depth : ℕ) (text : List ℕ) → Option Json
 read depth text = alone (value depth text)
 
--- ---- What is fine
+-- ---- Trees that are fine
 
 -- Every string and every name is UTF-8.
 abbrev mutual
@@ -225,3 +242,33 @@ abbrev mutual
   pub MembersAreUtf8 : Members → Type 0
   MembersAreUtf8 member-nil = Unit {0}
   MembersAreUtf8 (member-cons member rest) = MemberIsUtf8 member × MembersAreUtf8 rest
+
+abbrev pub ListIsUtf8 : List Json → Type 0
+ListIsUtf8 list = ItemsAreUtf8 (Items-back list)
+
+abbrev pub MemberListIsUtf8 : List (List ℕ × Json) → Type 0
+MemberListIsUtf8 list = MembersAreUtf8 (Members-back list)
+
+-- What reading gives back after it was written: each number is one, and no more than `depth` arrays and objects
+-- are open at once.
+abbrev mutual
+  pub Fits : (depth : ℕ) → Json → Type 0
+  Fits _ Null = Unit {0}
+  Fits _ (Truth _) = Unit {0}
+  Fits _ (Number number) = IsNumber number.text
+  Fits _ (String _) = Unit {0}
+  Fits zero (Array _) = ⊥
+  Fits (suc depth) (Array items) = ItemsFit depth items
+  Fits zero (Object _) = ⊥
+  Fits (suc depth) (Object members) = MembersFit depth members
+
+  pub ItemsFit : (depth : ℕ) → Items → Type 0
+  ItemsFit _ item-nil = Unit {0}
+  ItemsFit depth (item-cons item rest) = Fits depth item × ItemsFit depth rest
+
+  pub MemberFits : (depth : ℕ) → Member → Type 0
+  MemberFits depth (member-make _ json) = Fits depth json
+
+  pub MembersFit : (depth : ℕ) → Members → Type 0
+  MembersFit _ member-nil = Unit {0}
+  MembersFit depth (member-cons member rest) = MemberFits depth member × MembersFit depth rest

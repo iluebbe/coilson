@@ -1,6 +1,7 @@
 -- Numbers, as RFC 8259 defines them in section 6. Each function gives what follows a part of one.
 
 from Prim.Native.Nat use ℕ, ◌-◌
+from Rattle.coilson.types use number-Number as Number
 from Rattle.core.specs.Text.Char use is_ascii_digit
 from RattleOwnership.References use RefValue
 from native.Bool use eqb
@@ -13,6 +14,10 @@ from std.Path use ◌≡◌
 abbrev pub seen : Option (RefValue (List ℕ)) → Option (List ℕ)
 seen none = none
 seen (some it) = some it.now
+
+abbrev pub seen_number : Option (Number × RefValue (List ℕ)) → Option (List ℕ × List ℕ)
+seen_number none = none
+seen_number (some it) = some (it.0.text, it.1.now)
 
 abbrev pub skip_digits : List ℕ → List ℕ
 skip_digits [] = []
@@ -54,6 +59,11 @@ after_number text = then after_exponent (then after_fraction (after_whole (witho
 
 abbrev pub IsNumber : List ℕ → Type 0
 IsNumber text = after_number text ≡ some []
+
+-- What is made of a text: a number that keeps it, if it is one.
+abbrev pub Makes : (text : List ℕ) → Option Number → Type 0
+Makes text none = ¬ (IsNumber text)
+Makes text (some number) = (number.text ≡ text) × IsNumber text
 
 -- The number's text, and what follows it.
 abbrev pub split : (text : List ℕ) → Option (List ℕ) → Option (List ℕ × List ℕ)

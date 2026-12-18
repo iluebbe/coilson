@@ -9,7 +9,7 @@ coilson::write(&json);  // {"name":"coilson","size":1.50}
 ```
 
 > [!WARNING]
-> **Nothing here has been proved, and Rattle hasn't checked any of it yet.** So far only the logic is tested, as ordinary Rust. Rattle itself is an unaudited research preview with known holes.
+> **No code here is proved, and Rattle hasn't checked any of it yet.** The code is only tested, as ordinary Rust. What is proved is about the specifications, and was checked by AnTT alone, with a stand-in for the types that Rattle generates. Rattle itself is an unaudited research preview with known holes.
 
 | Function | Is to promise |
 |---|---|
@@ -28,9 +28,11 @@ It gives a tree. It can't fill your own structs, as serde does.
 
 ## To do
 
-- [ ] Build it with Rattle, and give `array`, `object`, `name` and `string` contracts
+- [x] Prove that the specifications fit together: `read (write x)` is `x` if its numbers are valid and it nests no deeper than 128 ([`read-write`](coilson/proofs/RoundTripLaws.antt)), and so for whatever was read ([`read-write-read`](coilson/proofs/FitsLaws.antt))
+- [ ] Build it with Rattle
 - [ ] Prove the contracts
-- [ ] Prove that reading gives back what was written
+- [ ] Carry that over to the code, once its contracts are proved
+- [ ] Give `get`, `from_f64` and the conversions of `Number` contracts
 - [ ] Say where in the text an error is
 - [ ] Pin the compiler's hash in [`toolchain/pin.env`](toolchain/pin.env) and publish it as a release, with [`pack_toolchain.sh`](ci/pack_toolchain.sh). Until then no proof is checked.
 

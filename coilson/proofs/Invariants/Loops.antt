@@ -1,0 +1,63 @@
+-- What each loop keeps true, about plain lists. `Invariants.antt` gives them the variables.
+
+from Prim.Native.Nat use ℕ
+from Rattle.coilson.specs.Read use
+    ListIsUtf8, MemberListIsUtf8, items, made, member, onto, quoted, value
+from Rattle.coilson.specs.Write use
+    escaped_all, items as write_items, members as write_members, more_items, more_members, string
+from Rattle.coilson.types use
+    tree-Json as Json, tree-Json-Object-pair-list-back as Members-back,
+    tree-Json-list-back as Items-back
+from native.List use length
+from std.Bool use Bool, false, true
+from std.List use List, [], ◌++◌, ◌∷◌
+from std.Option use Option
+from std.Path use ◌≡◌
+
+-- All the items that a text without its opening bracket starts with.
+abbrev pub filled : {A : Type 0} (close : ℕ) (item : List ℕ → Option (A × List ℕ)) (text : List ℕ)
+    → Option (List A × List ℕ)
+filled close item text = items close item (length text) text
+
+abbrev pub prepended :
+    {A : Type 0} (front : List A) → Option (List A × List ℕ) → Option (List A × List ℕ)
+prepended front it = made (λ back. front ++ back) it
+
+-- ---- Reading: what was read, and then what is read from the rest, is what is read from it all.
+
+abbrev pub InString : (text bytes left : List ℕ) → Type 0
+InString text bytes left = onto bytes (quoted left) ≡ quoted text
+
+abbrev pub InArray : (depth : ℕ) (text : List ℕ) (items : List Json) (left : List ℕ) → Type 0
+InArray depth text items left =
+    (prepended items (filled 93 (value depth) left) ≡ filled 93 (value depth) text)
+    × ListIsUtf8 items
+
+abbrev pub InObject :
+    (depth : ℕ) (text : List ℕ) (members : List (List ℕ × Json)) (left : List ℕ) → Type 0
+InObject depth text members left =
+    (prepended members (filled 125 (member (value depth)) left)
+      ≡ filled 125 (member (value depth)) text)
+    × MemberListIsUtf8 members
+
+-- ---- Writing: what was written, and then what is left to write, is all of it.
+
+abbrev pub rest_of_items : (is_first : Bool) (items : List Json) → List ℕ
+rest_of_items true items = write_items (Items-back items)
+rest_of_items false items = more_items (Items-back items)
+
+abbrev pub rest_of_members : (is_first : Bool) (members : List (List ℕ × Json)) → List ℕ
+rest_of_members true members = write_members (Members-back members)
+rest_of_members false members = more_members (Members-back members)
+
+abbrev pub OutString : (before text bytes left : List ℕ) → Type 0
+OutString before text bytes left = text ++ (escaped_all left ++ [ 34 ]) ≡ before ++ string bytes
+
+abbrev pub OutArray : (before text : List ℕ) (is_first : Bool) (items left : List Json) → Type 0
+OutArray before text is_first items left =
+    text ++ rest_of_items is_first left ≡ before ++ 91 ∷ write_items (Items-back items)
+
+abbrev pub OutObject :
+    (before text : List ℕ) (is_first : Bool) (members left : List (List ℕ × Json)) → Type 0
+OutObject before text is_first members left =
+    text ++ rest_of_members is_first left ≡ before ++ 123 ∷ write_members (Members-back members)

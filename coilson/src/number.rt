@@ -10,7 +10,9 @@ pub struct Number {
 
 impl Number {
     /// `None` unless all of the text is a JSON number.
-    pub fn new(text: &str) -> Option<Number> {
+    pub fn new(text: &str) -> Option<Number>
+        ensures { twin.Makes text.now result }
+    {
         let (number, rest) = read(text.as_bytes())?;
         if rest.is_empty() { Some(number) } else { None }
     }
@@ -57,7 +59,9 @@ impl From<u64> for Number {
 }
 
 /// Reads the number that the text starts with, and gives what follows it.
-pub(crate) fn read(text: &[u8]) -> Option<(Number, &[u8])> {
+pub(crate) fn read(text: &[u8]) -> Option<(Number, &[u8])>
+    ensures { twin.seen_number result ≡ twin.read text.now }
+{
     let rest = after_number(text)?;
     let (number, rest) = text.split_at(text.len() - rest.len());
     Some((Number { text: String::from_utf8(number.to_vec()).ok()? }, rest))
