@@ -1,4 +1,4 @@
-"""Bugs that the tests have to find, and later the proofs: a file, what it has once, and what to put there."""
+"""Bugs that the tests and the proofs have to find: a file, what it has once, and what to put there."""
 
 BUGS = [
     ("read.rt", "low < 0xDC00", "low < 0xDBFF"),
@@ -18,4 +18,10 @@ BUGS = [
     ("write.rt", "byte >= 32", "byte >= 31"),
     ("write.rt", "value + 87", "value + 55"),
     ("write.rt", "                put_string(name.as_str(), text);\n                text.push(b':');", "                put_string(name.as_str(), text);\n                text.push(b',');"),
+    ("tree.rt", "Json::Bool(*is_true)", "Json::Bool(!*is_true)"),
+    ("tree.rt", "*left == *right", "*left || !*right"),
+    ("tree.rt", "if *first != *other", "if *first == *other"),
+    ("tree.rt", "first.0.as_str() != other.0.as_str() || ", ""),
+    ("tree.rt", " || first.1 != other.1", ""),
+    ("tree.rt", "left.is_empty() && right.is_empty()\n            }\n            (Json::Object", "left.is_empty()\n            }\n            (Json::Object"),
 ]

@@ -3,10 +3,8 @@
 use crate::number;
 use crate::tree::Json;
 
-ghost {
-    use Rattle.coilson.specs.Read as twin
-    from Rattle.core.specs.Text.Utf8 use IsUtf8
-};
+ghost { use Rattle.coilson.specs.Read as twin };
+ghost { from Rattle.core.specs.Text.Utf8 use IsUtf8 };
 
 /// How deep arrays and objects may nest, so that a hostile text can't use up the stack.
 pub const MAX_DEPTH: u32 = 128;

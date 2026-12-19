@@ -131,3 +131,35 @@ fn converts_numbers() {
     assert!(Number::from_f64(f64::NAN).is_none());
     assert!(Number::new("1 ").is_none());
 }
+
+#[test]
+#[partial]
+fn compares_and_clones_trees() {
+    let texts: [&[u8]; 18] = [
+        b"null",
+        b"true",
+        b"false",
+        b"1",
+        b"1.0",
+        b"\"\"",
+        b"\"1\"",
+        b"[]",
+        b"[1]",
+        b"[2]",
+        b"[1,2]",
+        b"[[1]]",
+        b"{}",
+        b"{\"a\":1}",
+        b"{\"a\":2}",
+        b"{\"b\":1}",
+        b"{\"a\":1,\"b\":2}",
+        b"{\"b\":2,\"a\":1}",
+    ];
+    for i in 0..texts.len() {
+        let json = read(texts[i]).unwrap();
+        assert!(write(&json.clone()).as_slice() == texts[i]);
+        for j in 0..texts.len() {
+            assert!((json == read(texts[j]).unwrap()) == (i == j));
+        }
+    }
+}

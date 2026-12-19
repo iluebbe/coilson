@@ -26,7 +26,9 @@ impl Number {
         }
     }
 
-    pub fn as_str(&self) -> &str {
+    pub fn as_str(&self) -> &str
+        ensures { result.now ≡ self.now.text }
+    {
         self.text.as_str()
     }
 

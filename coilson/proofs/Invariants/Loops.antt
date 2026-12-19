@@ -1,6 +1,8 @@
 -- What each loop keeps true, about plain lists. `Invariants.antt` gives them the variables.
 
-from Prim.Native.Nat use ℕ
+from Prim.Native.Nat use ℕ, ◌≤◌
+from Rattle.coilson.crate.invariants.Sizes use size_of_items, size_of_members
+from Rattle.coilson.specs.Equal use items_same, members_same
 from Rattle.coilson.specs.Read use
     ListIsUtf8, MemberListIsUtf8, items, made, member, onto, quoted, value
 from Rattle.coilson.specs.Write use
@@ -32,6 +34,7 @@ abbrev pub InArray : (depth : ℕ) (text : List ℕ) (items : List Json) (left :
 InArray depth text items left =
     (prepended items (filled 93 (value depth) left) ≡ filled 93 (value depth) text)
     × ListIsUtf8 items
+    × length left ≤ length text
 
 abbrev pub InObject :
     (depth : ℕ) (text : List ℕ) (members : List (List ℕ × Json)) (left : List ℕ) → Type 0
@@ -39,6 +42,7 @@ InObject depth text members left =
     (prepended members (filled 125 (member (value depth)) left)
       ≡ filled 125 (member (value depth)) text)
     × MemberListIsUtf8 members
+    × length left ≤ length text
 
 -- ---- Writing: what was written, and then what is left to write, is all of it.
 
@@ -61,3 +65,22 @@ abbrev pub OutObject :
     (before text : List ℕ) (is_first : Bool) (members left : List (List ℕ × Json)) → Type 0
 OutObject before text is_first members left =
     text ++ rest_of_members is_first left ≡ before ++ 123 ∷ write_members (Members-back members)
+
+-- What is left is no larger than the whole, so each item is smaller than the tree.
+abbrev pub ItemsFitIn : (left items : List Json) → Type 0
+ItemsFitIn left items = size_of_items (Items-back left) ≤ size_of_items (Items-back items)
+
+abbrev pub MembersFitIn : (left members : List (List ℕ × Json)) → Type 0
+MembersFitIn left members =
+    size_of_members (Members-back left) ≤ size_of_members (Members-back members)
+
+-- ---- Comparing: what is left is equal if the whole is.
+
+abbrev pub SameItems : (left right one other : List Json) → Type 0
+SameItems left right one other =
+    items_same (Items-back left) (Items-back right) ≡ items_same (Items-back one) (Items-back other)
+
+abbrev pub SameMembers : (left right one other : List (List ℕ × Json)) → Type 0
+SameMembers left right one other =
+    members_same (Members-back left) (Members-back right)
+    ≡ members_same (Members-back one) (Members-back other)

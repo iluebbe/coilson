@@ -2,11 +2,13 @@
 
 use crate::tree::Json;
 
+ghost { use Rattle.coilson.specs.Read as reading };
 ghost { use Rattle.coilson.specs.Write as twin };
 
-/// The text is UTF-8. It recurses, so a tree that was built by hand may be too deep for the stack.
+/// The text is UTF-8, and `read` gives the same tree back if it nests no deeper than `MAX_DEPTH`. It recurses, so a tree that was built by hand may be too deep for the stack.
 pub fn write(json: &Json) -> Vec<u8>
-    ensures { result ≡ twin.write json.now }
+    ensures value { result ≡ twin.write json.now }
+    ensures back { reading.Fits 128 json.now → reading.read 128 result ≡ Some json.now }
 {
     let mut text = Vec::new();
     put(json, &mut text);

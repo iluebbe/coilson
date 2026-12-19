@@ -1,5 +1,6 @@
 -- What reading and writing give. Read these files to know what the crate promises.
 
+pub mod Equal
 pub mod Number
 pub mod Read
 pub mod Write

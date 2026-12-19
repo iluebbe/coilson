@@ -4,16 +4,15 @@ pub mod Loops
 pub mod Sizes
 from Prim.Native.Nat use ℕ, ◌*◌, ◌+◌
 from Rattle.coilson.crate.invariants.Loops use
-    InArray, InObject, InString, OutArray, OutObject, OutString
+    InArray, InObject, InString, ItemsFitIn, MembersFitIn, OutArray, OutObject, OutString,
+    SameItems, SameMembers
 from Rattle.coilson.crate.invariants.Sizes use size
 from Rattle.coilson.specs.Number use skip_digits
 from Rattle.coilson.specs.Read use skip_space
-from Rattle.coilson.types use
-    tree-Json as Json, tree-Json-Object-pair-list-view as Members-view,
-    tree-Json-list-view as Items-view
+from Rattle.coilson.types use tree-Json as Json
 from RattleOwnership.References use MutValue, RefValue
 from native.List use length
-from std.List use List
+from std.List use List, ◌++◌
 from std.Path use ◌≡◌
 use Rattle.coilson.crate.given {𝓁} as given
 
@@ -60,17 +59,42 @@ read-object-size text _ = 2 * length text.now + 1
 abbrev pub tree-Json-impl-Drop-drop-size : Json → ℕ
 tree-Json-impl-Drop-drop-size = size
 
+abbrev pub tree-impl-Clone-for-Json-clone-size : RefValue Json → ℕ
+tree-impl-Clone-for-Json-clone-size self = size self.now
+
+abbrev pub tree-impl-Clone-for-Json-clone : given.tree-impl-Clone-for-Json-clone-given
+tree-impl-Clone-for-Json-clone = record {
+  member = λ now.
+      (now.clones ++ now.member-iterator ≡ now.members.now)
+      × MembersFitIn now.member-iterator now.members.now;
+}
+
+abbrev pub tree-impl-PartialEq-for-Json-eq-size : RefValue Json → RefValue Json → ℕ
+tree-impl-PartialEq-for-Json-eq-size self _ = size self.now
+
+abbrev pub tree-impl-PartialEq-for-Json-eq : given.tree-impl-PartialEq-for-Json-eq-given
+tree-impl-PartialEq-for-Json-eq = record {
+  items = λ now.
+      SameItems now.left.now now.right.now now.left-2.now now.right-2.now
+      × ItemsFitIn now.left.now now.left-2.now;
+  items-measure = λ now. length now.left;
+  members = λ now.
+      SameMembers now.left.now now.right.now now.left-2.now now.right-2.now
+      × MembersFitIn now.left.now now.left-2.now;
+  members-measure = λ now. length now.left;
+}
+
 abbrev pub write-put-size : RefValue Json → MutValue (List ℕ) → ℕ
 write-put-size json _ = size json.now
 
 abbrev pub write-put : given.write-put-given
 write-put = record {
   loop-item = λ now.
-      OutArray now.args.text.old now.text.old now.is_first (Items-view now.items.now)
-        now.item-iterator;
+      OutArray now.args.text.old now.text.old now.is_first now.items.now now.item-iterator
+      × ItemsFitIn now.item-iterator now.items.now;
   loop-name = λ now.
-      OutObject now.args.text.old now.text.old now.is_first (Members-view now.members.now)
-        now.name-iterator;
+      OutObject now.args.text.old now.text.old now.is_first now.members.now now.name-iterator
+      × MembersFitIn now.name-iterator now.members.now;
 }
 
 abbrev pub write-put_string : given.write-put_string-given

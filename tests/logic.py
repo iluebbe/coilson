@@ -2,7 +2,8 @@
 """Tests the logic as ordinary Rust, with the contracts taken out. That needs rustc, and not Rattle.
 
 It runs the unit tests, and then compares the program as tests/differential.py does, which also gets any further
-arguments. With --bugs it plants each bug of tests/bugs.py too, and requires that this comparison finds it.
+arguments. With --bugs it plants each bug of tests/bugs.py too, and requires that the comparison finds it, or else the
+unit tests.
 """
 
 import argparse
@@ -31,7 +32,7 @@ def plain(source):
             if "{" in clause and clause.count("{") == clause.count("}"):
                 clause = ""
         elif not ATTRIBUTE.fullmatch(line):
-            kept.append(re.sub(r"^(\s*#\[derive\(.*)\bDrop, ", r"\1", line))
+            kept.append(re.sub(r"^(\s*#\[derive\(.*)\bDrop(, )?", r"\1", line))
     if clause:
         raise SystemExit(f"a clause doesn't end: {clause[:200]}")
     return "\n".join(kept) + "\n"
@@ -58,13 +59,22 @@ def differential(program, *arguments, **options):
     return subprocess.run([sys.executable, ROOT / "tests/differential.py", *arguments, program], **options)
 
 
+def unit(folder):
+    """Builds the unit tests, and gives the program."""
+    rustc(folder, "--test", "--crate-name", "unit", "lib.rs")
+    return [folder / "unit", "--quiet"]
+
+
 def is_found(folder, sources, bug):
     name, old, new = bug
     if sources[name].count(old) != 1:
         raise SystemExit(f"{name} has to have this once: {old}")
     program = build(folder, {**sources, name: sources[name].replace(old, new)})
-    result = differential(program, "--seed", "1", "--cases", "2000", stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    return result.returncode != 0
+    quiet = {"stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL}
+    if differential(program, "--seed", "1", "--cases", "2000", **quiet).returncode != 0:
+        return True
+    # The program neither compares trees nor clones them, but the unit tests do.
+    return subprocess.run(unit(folder), **quiet).returncode != 0
 
 
 def main():
@@ -77,8 +87,7 @@ def main():
     with tempfile.TemporaryDirectory() as folder:
         work = pathlib.Path(folder)
         program = build(work / "plain", sources)
-        rustc(work / "plain", "--test", "--crate-name", "unit", "lib.rs")
-        subprocess.run([work / "plain/unit", "--quiet"], check=True)
+        subprocess.run(unit(work / "plain"), check=True)
         differential(program, *rest, check=True)
         if not options.bugs:
             return
