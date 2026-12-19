@@ -9,18 +9,19 @@ coilson::write(&json);  // {"name":"coilson","size":1.50}
 ```
 
 > [!WARNING]
-> **No code here is proved, and Rattle hasn't checked any of it yet.** The code is only tested, as ordinary Rust. What is proved is about the specifications, and was checked by AnTT alone, with a stand-in for the types that Rattle generates. Rattle itself is an unaudited research preview with known holes.
+> **Rattle proves every contract here, but Rattle itself is an unaudited research preview with known holes.** Its front end is trusted and not verified, and these specifications have had no independent review. `get`, `from_f64` and the conversions of `Number` have no contract yet.
 
-| Function | Is to promise |
+| Function | Promises |
 |---|---|
-| `read` | The result is what [`specs/Read.antt`](coilson/specs/Read.antt) gives, and `None` for every other text |
-| `write` | The result is what [`specs/Write.antt`](coilson/specs/Write.antt) gives |
-| Both | `read (write x)` gives `x` back, if it nests no deeper than 128 |
+| `read` | The result is what [`specs/Read.antt`](coilson/specs/Read.antt) gives, and `None` for every other text. Each string in it is UTF-8 |
+| `write` | The result is what [`specs/Write.antt`](coilson/specs/Write.antt) gives, and `read` there gives the same tree back, if its numbers are valid and it nests no deeper than 128 |
+| `Number::new`, `Number::as_str` | A number for exactly the texts that are one, and its text |
+| `clone` and `==` of `Json` | The same tree, and whether [two trees are the same](coilson/specs/Equal.antt) |
 
-None of them panics. It is as strict as the RFC, and where the RFC leaves a choice:
+Every function of the library ends and doesn't panic, which Rattle proves too. It is as strict as the RFC, and where the RFC leaves a choice:
 
-- **Numbers keep their text**, so none is rounded. `as_i64`, `as_u64` and `as_f64` convert them.
-- **Objects keep their order and repeated names.** `get` takes the last of them.
+- **Numbers keep their text**, so none is rounded. `as_i64`, `as_u64` and `as_f64` convert them. `==` compares the texts, so `1.0` isn't `1`.
+- **Objects keep their order and repeated names.** `get` takes the last of them. `==` compares the order too.
 - **Strings are UTF-8.** Invalid bytes and half a surrogate pair, like `"\ud834"`, are refused.
 - **Arrays and objects nest up to 128 deep**, so that a hostile text can't use up the stack.
 
@@ -29,25 +30,25 @@ It gives a tree. It can't fill your own structs, as serde does.
 ## To do
 
 - [x] Prove that the specifications fit together: `read (write x)` is `x` if its numbers are valid and it nests no deeper than 128 ([`read-write`](coilson/proofs/RoundTripLaws.antt)), and so for whatever was read ([`read-write-read`](coilson/proofs/FitsLaws.antt))
-- [ ] Build it with Rattle
-- [ ] Prove the contracts
-- [ ] Carry that over to the code, once its contracts are proved
+- [x] Prove the contracts of the code ([`Goals`](coilson/proofs/Goals.antt)), which promise that round trip too
+- [x] Plant the bugs of [`bugs.py`](tests/bugs.py), and require that the proofs refuse each ([`refused.py`](tests/refused.py))
 - [ ] Give `get`, `from_f64` and the conversions of `Number` contracts
 - [ ] Say where in the text an error is
-- [ ] Pin the compiler's hash in [`toolchain/pin.env`](toolchain/pin.env) and publish it as a release, with [`pack_toolchain.sh`](ci/pack_toolchain.sh). Until then no proof is checked.
+- [ ] Publish the compiler as a release, with [`pack_toolchain.sh`](ci/pack_toolchain.sh). Its hash is in [`toolchain/pin.env`](toolchain/pin.env), but for now you have to build it yourself.
 
 ## Checks
 
-`ci/verify.sh` runs them all. GitHub's machines are too small for Rattle while this repository is private, so [`prove_locally.sh`](ci/prove_locally.sh) runs it on your own, and can show the result at the commit. [`logic.py`](tests/logic.py) needs no Rattle: it takes the contracts out, tests what is left as ordinary Rust, and plants bugs that the tests have to find.
+`ci/verify.sh` runs the first four. GitHub's machines are too small for Rattle while this repository is private, so [`prove_locally.sh`](ci/prove_locally.sh) runs it on your own, and can show the result at the commit. [`logic.py`](tests/logic.py) needs no Rattle: it takes the contracts out, tests what is left as ordinary Rust, and plants bugs that the tests have to find.
 
-1. [`check_policy.py`](ci/check_policy.py) refuses build files that skip proofs, assume axioms or call foreign code.
+1. [`check_policy.py`](ci/check_policy.py) refuses build files that skip proofs, assume axioms or call foreign code, and proofs that nothing checks.
 2. `bazel build //...` checks the proofs.
 3. `bazel test //...` runs the RFC's examples.
 4. [`differential.py`](tests/differential.py) runs the executable on the [JSONTestSuite](https://github.com/nst/JSONTestSuite), and compares it with Python's `json` and with `serde_json`. The proofs don't replace this, since Rattle's front end is trusted and not verified.
+5. [`refused.py`](tests/refused.py) plants bugs in the source, and fails unless the proofs refuse each. `prove_locally.sh` and GitHub run it after the others, in their own copy, since it changes files.
 
 ## Building
 
-You need x86-64 Linux with AVX2 and 16 GiB of memory, Rattle at the commit in `toolchain/pin.env`, and Cargo for the comparison with `serde_json`. Once that file has the compiler's hash:
+You need x86-64 Linux with AVX2 and 16 GiB of memory, Rattle at the commit in `toolchain/pin.env`, and Cargo for the comparison with `serde_json`.
 
 ```sh
 ci/install_toolchain.sh ~/rattle   # writes user.bazelrc

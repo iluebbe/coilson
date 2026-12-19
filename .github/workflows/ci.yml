@@ -73,3 +73,5 @@ jobs:
         env:
           CASES: ${{ github.event_name == 'schedule' && 1000000 || 20000 }}
         run: ci/verify.sh
+      - name: Plant bugs, which the proofs have to refuse
+        run: python3 tests/refused.py

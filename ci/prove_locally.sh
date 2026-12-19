@@ -1,6 +1,7 @@
 #!/bin/bash
-# prove_locally.sh RATTLE [--report] runs verify.sh on the last commit, on this machine, with the Rattle in the folder
-# RATTLE (see install_toolchain.sh). --report shows the result at that commit on GitHub, which has to have it.
+# prove_locally.sh RATTLE [--report] runs verify.sh and refused.py on the last commit, on this machine, with the
+# Rattle in the folder RATTLE (see install_toolchain.sh). --report shows the result at that commit on GitHub, which
+# has to have it.
 set -euo pipefail
 rattle=$(realpath -m "${1:?usage: prove_locally.sh RATTLE [--report]}")
 report=${2:-}
@@ -32,11 +33,15 @@ git -C "$copy" checkout --quiet --force --detach "$commit"
 git -C "$copy" clean --quiet -ffdx
 
 tell pending "running"
-if "$copy/ci/install_toolchain.sh" "$rattle" && nice -n 10 "$copy/ci/verify.sh" 9>&-; then
-  tell success "verify.sh passed"
+# The projects share what they check of Rattle's own library, which takes most of a first run.
+if "$copy/ci/install_toolchain.sh" "$rattle" &&
+  echo "common --disk_cache=$cache/bazel-disk" >> "$copy/user.bazelrc" &&
+  nice -n 10 "$copy/ci/verify.sh" 9>&- &&
+  nice -n 10 python3 "$copy/tests/refused.py" 9>&-; then
+  tell success "verify.sh and refused.py passed"
   echo "$name ${commit:0:7} is proved and tested"
 else
-  tell failure "verify.sh failed"
+  tell failure "verify.sh or refused.py failed"
   echo "error: $name ${commit:0:7} failed" >&2
   exit 1
 fi
