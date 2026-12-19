@@ -21,7 +21,8 @@ fi
 compiler=$folder/rattle/build/rattle
 if [ ! -e "$compiler" ]; then
   mkdir -p "$(dirname "$compiler")"
-  gh release download "$RATTLE_RELEASE" --pattern rattle.zst --output - | zstd --decompress --quiet > "$compiler.new"
+  curl --fail --silent --show-error --location "$RATTLE_URL" | zstd --decompress --quiet > "$compiler.new"
+  echo "$RATTLE_SHA256  $compiler.new" | sha256sum --check --quiet
   chmod +x "$compiler.new"
   mv "$compiler.new" "$compiler"
 fi

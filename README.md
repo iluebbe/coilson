@@ -34,11 +34,10 @@ It gives a tree. It can't fill your own structs, as serde does.
 - [x] Plant the bugs of [`bugs.py`](tests/bugs.py), and require that the proofs refuse each ([`refused.py`](tests/refused.py))
 - [ ] Give `get`, `from_f64` and the conversions of `Number` contracts
 - [ ] Say where in the text an error is
-- [ ] Publish the compiler as a release, with [`pack_toolchain.sh`](ci/pack_toolchain.sh). Its hash is in [`toolchain/pin.env`](toolchain/pin.env), but for now you have to build it yourself.
 
 ## Checks
 
-`ci/verify.sh` runs the first four. GitHub's machines are too small for Rattle while this repository is private, so [`prove_locally.sh`](ci/prove_locally.sh) runs it on your own, and can show the result at the commit. [`logic.py`](tests/logic.py) needs no Rattle: it takes the contracts out, tests what is left as ordinary Rust, and plants bugs that the tests have to find.
+`ci/verify.sh` runs the first four. GitHub [runs all five](.github/workflows/ci.yml) where its machine has enough memory for Rattle, and [`prove_locally.sh`](ci/prove_locally.sh) does on your own, and can show the result at the commit. [`logic.py`](tests/logic.py) needs no Rattle: it takes the contracts out, tests what is left as ordinary Rust, and plants bugs that the tests have to find.
 
 1. [`check_policy.py`](ci/check_policy.py) refuses build files that skip proofs, assume axioms or call foreign code, and proofs that nothing checks.
 2. `bazel build //...` checks the proofs.
@@ -46,17 +45,21 @@ It gives a tree. It can't fill your own structs, as serde does.
 4. [`differential.py`](tests/differential.py) runs the executable on the [JSONTestSuite](https://github.com/nst/JSONTestSuite), and compares it with Python's `json` and with `serde_json`. The proofs don't replace this, since Rattle's front end is trusted and not verified.
 5. [`refused.py`](tests/refused.py) plants bugs in the source, and fails unless the proofs refuse each. `prove_locally.sh` and GitHub run it after the others, in their own copy, since it changes files.
 
+## Using it
+
+Rattle has no package registry. Copy the folder `coilson/` to your own Bazel workspace, and add `//coilson` to the `deps` of your crate. The build then checks the proofs on your side too.
+
 ## Building
 
-You need x86-64 Linux with AVX2 and 16 GiB of memory, Rattle at the commit in `toolchain/pin.env`, and Cargo for the comparison with `serde_json`.
+You need x86-64 Linux with AVX2 and 16 GiB of memory, and Cargo for the comparison with `serde_json`.
 
 ```sh
-ci/install_toolchain.sh ~/rattle   # writes user.bazelrc
+ci/install_toolchain.sh ~/rattle   # gets Rattle, its compiler and Bazel, and writes user.bazelrc
 ci/verify.sh
 ```
 
-Without a release, [bootstrap the compiler](https://github.com/anthropics/rattle/blob/main/rattle/README.md#building-from-source) first, which takes hours and 32 GiB of memory.
+Rattle has no releases yet, so the compiler is [our build](https://github.com/iluebbe/coilback/releases/tag/toolchain-3237c14) of the commit in [`toolchain/pin.env`](toolchain/pin.env), which also has its hash. To trust nobody, [bootstrap it](https://github.com/anthropics/rattle/blob/main/rattle/README.md#building-from-source) yourself, in hours and with 32 GiB of memory, put it in `~/rattle/rattle/build/rattle`, and write its hash there.
 
 ## License
 
-[Apache License 2.0](LICENSE), the same as Rattle. `tests/json_test_suite.zip` holds `test_parsing` of the JSONTestSuite at commit `1ef36fa`, under its own MIT license.
+[Apache License 2.0](LICENSE), the same as Rattle. [`NOTICE`](NOTICE) says whose work this is. This project isn't by Anthropic. `tests/json_test_suite.zip` holds `test_parsing` of the JSONTestSuite at commit `1ef36fa`, under its own MIT license.

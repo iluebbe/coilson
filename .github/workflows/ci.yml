@@ -59,8 +59,6 @@ jobs:
       - name: Check for AVX2, which Rattle needs
         run: grep -q -m1 avx2 /proc/cpuinfo
       - name: Install the pinned toolchain
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: ci/install_toolchain.sh "$HOME/rattle"
       # The library's proofs take most of a first build. Only main's runs can write what others read.
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
