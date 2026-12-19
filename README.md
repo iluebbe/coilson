@@ -47,7 +47,7 @@ It gives a tree. It can't fill your own structs, as serde does.
 
 ## Using it
 
-Rattle has no package registry. Copy the folder `coilson/` to your own Bazel workspace, and add `//coilson` to the `deps` of your crate. The build then checks the proofs on your side too.
+Rattle itself has no package registry. Copy the folder `coilson/` to your own Bazel workspace, and add `//coilson` to the `deps` of your crate. The build then checks the proofs on your side too.
 
 ## Building
 
