@@ -2,8 +2,10 @@ from RattleGenerated.Prelude use ThisTarget
 mod proofs {𝓁} ⦃this_target : ThisTarget⦄ where
 mod FitsLaws
 mod EqualLaws
+mod FindLaws
 pub mod Goals
 mod LoopLaws
+mod MadeLaws
 mod NumberLaws
 mod RoundTripLaws
 mod ShorterLaws

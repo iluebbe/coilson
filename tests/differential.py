@@ -18,8 +18,8 @@ import subprocess
 import sys
 import zipfile
 
-REWRITE, NUMBER, FROM_FLOAT = range(3)
-NAMES = ["rewriting", "the number", "the float"]
+REWRITE, NUMBER, FROM_FLOAT, FROM_SIGNED, FROM_UNSIGNED, GET = range(6)
+NAMES = ["rewriting", "the number", "the float", "the signed integer", "the unsigned integer", "the member"]
 NUMBER_GRAMMAR = re.compile(rb"-?(0|[1-9][0-9]*)(\.[0-9]+)?([eE][+-]?[0-9]+)?")
 SUITE = pathlib.Path(__file__).resolve().parent / "json_test_suite.zip"
 SPACES = ["", "", "", " ", "\n", "\t", "\r\n"]
@@ -92,6 +92,16 @@ def expected(operation, data):
             + packed(struct.pack("<Q", whole) if unsigned else None)
             + packed(struct.pack("<d", float(data)))
         )
+    if operation == FROM_SIGNED:
+        return b"%d" % struct.unpack("<q", data)
+    if operation == FROM_UNSIGNED:
+        return b"%d" % struct.unpack("<Q", data)
+    if operation == GET:
+        name, text = data[1 : 1 + data[0]].decode("utf-8"), data[1 + data[0] :]
+        tree = parsed(text)
+        if tree is None or not isinstance(tree[0], Members) or name not in dict(tree[0]):
+            return None
+        return written(dict(tree[0])[name]).encode("utf-8")  # A dict keeps the last value of a name.
     (value,) = struct.unpack("<d", data)
     if not math.isfinite(value):
         return None
@@ -127,6 +137,24 @@ def fixed_cases():
     for whole in [2**63 - 1, 2**63, 2**63 + 1, 2**64 - 1, 2**64, 0]:
         yield NUMBER, b"%d" % whole
         yield NUMBER, b"-%d" % whole
+    for value in [0.0, -0.0, 1.0, -1.5, 5e-324, 1e22, 1e23, sys.float_info.max, math.inf, -math.inf, math.nan]:
+        yield FROM_FLOAT, struct.pack("<d", value)
+    for value in [0, 1, -1, 9, 10, -10, 99, 100, 2**63 - 1, -(2**63)]:
+        yield FROM_SIGNED, struct.pack("<q", value)
+    for value in [0, 1, 9, 10, 99, 100, 2**63, 2**64 - 1]:
+        yield FROM_UNSIGNED, struct.pack("<Q", value)
+    for size in range(5):
+        for names in itertools.product(["", "a", "b", "ab"], repeat=size):
+            text = "{" + ",".join(f'"{name}":{at}' for at, name in enumerate(names)) + "}"
+            for name in ["", "a", "b", "ab", "c"]:
+                yield get(name, text)
+    for text in ["null", "true", "1", '"a"', "[]", '["a"]', '[{"a":1}]', '{"b":{"a":1}}', '{"a":{"a":1}}', '{"\\u0061":1}']:
+        yield get("a", text)
+
+
+def get(name, text):
+    name = name.encode("utf-8")
+    return GET, bytes([len(name)]) + name + text.encode("utf-8")
 
 
 def random_number(source):
@@ -198,6 +226,10 @@ def random_cases(source, count):
         yield NUMBER, broken(source, number)
         yield FROM_FLOAT, source.randbytes(8)
         yield FROM_FLOAT, struct.pack("<d", source.randrange(10**6) / 10 ** source.randrange(6))
+        yield FROM_SIGNED, struct.pack("<q", source.getrandbits(source.randrange(64)) * source.choice([1, -1]))
+        yield FROM_UNSIGNED, struct.pack("<Q", source.getrandbits(source.randrange(65)))
+        members = [f'"{source.choice("abc")}":{random_json(source, 1)}' for _ in range(source.randrange(6))]
+        yield get(source.choice("abc"), "{" + ",".join(members) + "}")
 
 
 # ---- Comparing

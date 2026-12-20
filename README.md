@@ -9,13 +9,17 @@ coilson::write(&json);  // {"name":"coilson","size":1.50}
 ```
 
 > [!WARNING]
-> **Rattle proves every contract here, but Rattle itself is an unaudited research preview with known holes.** Its front end is trusted and not verified, and these specifications have had no independent review. `get`, `from_f64` and the conversions of `Number` have no contract yet.
+> **Rattle proves every contract here, but Rattle itself is an unaudited research preview with known holes.** Its front end is trusted and not verified, and these specifications have had no independent review.
 
 | Function | Promises |
 |---|---|
 | `read` | The result is what [`specs/Read.antt`](coilson/specs/Read.antt) gives, and `None` for every other text. Each string in it is UTF-8 |
 | `write` | The result is what [`specs/Write.antt`](coilson/specs/Write.antt) gives, and `read` there gives the same tree back, if its numbers are valid and it nests no deeper than 128 |
 | `Number::new`, `Number::as_str` | A number for exactly the texts that are one, and its text |
+| `as_i64`, `as_u64` | The integer that the text writes, and `None` exactly if it has a fraction or an exponent, or is out of range |
+| `as_f64` | The nearest float, and at a tie the even one. It is infinite beyond the largest |
+| `Number::from`, `Number::from_f64` | The integer's digits, and the fewest that are read back as the float, or `None` if it isn't finite. The result is always a valid number, so `write` and `read` give it back |
+| `get` | The value of the [last member](coilson/specs/Find.antt) with this name, and `None` exactly if the tree is no object or has none |
 | `clone` and `==` of `Json` | The same tree, and whether [two trees are the same](coilson/specs/Equal.antt) |
 
 Every function of the library ends and doesn't panic, which Rattle proves too. It is as strict as the RFC, and where the RFC leaves a choice:
@@ -31,8 +35,8 @@ It gives a tree. It can't fill your own structs, as serde does.
 
 - [x] Prove that the specifications fit together: `read (write x)` is `x` if its numbers are valid and it nests no deeper than 128 ([`read-write`](coilson/proofs/RoundTripLaws.antt)), and so for whatever was read ([`read-write-read`](coilson/proofs/FitsLaws.antt))
 - [x] Prove the contracts of the code ([`Goals`](coilson/proofs/Goals.antt)), which promise that round trip too
+- [x] Give `get`, `from_f64` and the conversions of `Number` contracts, and prove that what they make of integers and floats is a JSON number ([`MadeLaws`](coilson/proofs/MadeLaws.antt))
 - [x] Plant the bugs of [`bugs.py`](tests/bugs.py), and require that the proofs refuse each ([`refused.py`](tests/refused.py))
-- [ ] Give `get`, `from_f64` and the conversions of `Number` contracts
 - [ ] Say where in the text an error is
 
 ## Checks

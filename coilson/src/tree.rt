@@ -3,6 +3,7 @@
 use crate::number::Number;
 
 ghost { use Rattle.coilson.specs.Equal as twin };
+ghost { use Rattle.coilson.specs.Find as find };
 
 /// It loses nothing but spaces and how a string was escaped.
 #[derive(Drop)]
@@ -18,7 +19,9 @@ pub enum Json {
 
 impl Json {
     /// The last member with this name, as most parsers choose.
-    pub fn get(&self, name: &str) -> Option<&Json> {
+    pub fn get(&self, name: &str) -> Option<&Json>
+        ensures { find.seen result ≡ find.member_of name.now self.now }
+    {
         let Json::Object(members) = self else {
             return None;
         };

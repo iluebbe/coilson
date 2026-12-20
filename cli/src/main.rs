@@ -28,6 +28,13 @@ fn run(operation: u8, data: &[u8]) -> Option<Vec<u8>> {
             let value = f64::from_le_bytes(data.try_into().unwrap());
             Some(Number::from_f64(value)?.as_str().as_bytes().to_vec())
         }
+        3 => Some(Number::from(i64::from_le_bytes(data.try_into().unwrap())).as_str().as_bytes().to_vec()),
+        4 => Some(Number::from(u64::from_le_bytes(data.try_into().unwrap())).as_str().as_bytes().to_vec()),
+        5 => {
+            // The name's length in one byte, the name, and the tree.
+            let (name, text) = data[1..].split_at(data[0] as usize);
+            Some(write(read(text)?.get(std::str::from_utf8(name).ok()?)?))
+        }
         _ => panic!("unknown operation"),
     }
 }

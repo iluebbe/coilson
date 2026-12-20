@@ -1,6 +1,7 @@
 //! Numbers, as RFC 8259 defines them in section 6.
 
 ghost { use Rattle.coilson.specs.Number as twin };
+ghost { use Rattle.core.specs.Numbers.Decimal as decimal };
 
 /// A number's text, so it has any size and loses no digit. Numbers are equal if their texts are, so 1 isn't 1.0.
 #[derive(Clone, Drop, PartialEq)]
@@ -18,7 +19,9 @@ impl Number {
     }
 
     /// The fewest digits that are read back as this float, without an exponent. `None` if it isn't finite.
-    pub fn from_f64(value: f64) -> Option<Number> {
+    pub fn from_f64(value: f64) -> Option<Number>
+        ensures { twin.Shows value result }
+    {
         if value.is_finite() {
             Some(Number { text: value.to_string() })
         } else {
@@ -33,28 +36,38 @@ impl Number {
     }
 
     /// `None` if it is written with a fraction or an exponent, or is out of range.
-    pub fn as_i64(&self) -> Option<i64> {
+    pub fn as_i64(&self) -> Option<i64>
+        ensures { (v : _) → result ≡ Some v ↔ decimal.ReadsAsInteger (2 ^ 63 - 1) self.now.text v }
+    {
         self.text.parse::<i64>().ok()
     }
 
     /// The same, and `None` after a minus.
-    pub fn as_u64(&self) -> Option<u64> {
+    pub fn as_u64(&self) -> Option<u64>
+        ensures { (v : _) → result ≡ Some v ↔ (decimal.ReadsAs self.now.text v × v ≤ 2 ^ 64 - 1) }
+    {
         self.text.parse::<u64>().ok()
     }
 
     /// The nearest float, which is infinite beyond the largest.
-    pub fn as_f64(&self) -> Option<f64> {
+    pub fn as_f64(&self) -> Option<f64>
+        ensures { result ≡ twin.nearest self.now.text }
+    {
         self.text.parse::<f64>().ok()
     }
 }
 
 impl From<i64> for Number {
+    ghost from_gives = { λ value number. (number.text ≡ decimal.of_integer value) × twin.IsNumber number.text };
+
     fn from(value: i64) -> Number {
         Number { text: value.to_string() }
     }
 }
 
 impl From<u64> for Number {
+    ghost from_gives = { λ value number. (number.text ≡ decimal.of_natural value) × twin.IsNumber number.text };
+
     fn from(value: u64) -> Number {
         Number { text: value.to_string() }
     }

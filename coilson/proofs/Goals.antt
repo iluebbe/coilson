@@ -9,6 +9,9 @@ from Rattle.coilson.crate.proofs.EqualLaws use
     items-both, items-longer, items-shorter, member-agrees, members-both, members-differ,
     members-longer, members-next, members-shorter, name-differs, texts-agree, truths-agree,
     value-differs
+from Rattle.coilson.crate.proofs.FindLaws use member-seen
+from Rattle.coilson.crate.proofs.MadeLaws use
+    float-number, integer-number, natural-number, parsed-float
 from Rattle.coilson.crate.proofs.RoundTripLaws use read-write
 from Rattle.coilson.crate.proofs.ShorterLaws use
     Left, Rest, after_number-left, escape-left, member-left, name-left, value-left
@@ -24,9 +27,10 @@ from Rattle.coilson.crate.proofs.ValueLaws use
     value-false, value-null, value-number, value-object, value-string, value-true
 from Rattle.coilson.crate.proofs.WriteLaws use item-smaller, member-smaller
 from Rattle.coilson.specs.Equal use items_same, members_same, same, texts_same
+from Rattle.coilson.specs.Find use last, seen as found_before
 from Rattle.coilson.specs.Number use
-    IsNumber, Makes, after_digits, after_number, read as read_number, seen as seen-rest,
-    seen_number, skip_digits, split
+    IsNumber, Makes, Shows, after_digits, after_number, nearest, read as read_number,
+    seen as seen-rest, seen_number, skip_digits, split
 from Rattle.coilson.specs.Read use
     AreUtf8, Gives, ListIsUtf8, MemberListIsUtf8, after, escape, four_digits, list, made, member,
     name, quoted, read as read_json, seen, skip_space, unicode, value
@@ -35,17 +39,77 @@ from Rattle.coilson.types use
     Array, Number, Object, String, tree-Json as Json,
     tree-Json-Object-pair-list-back as Members-back, tree-Json-list-back as Items-back
 from Rattle.core.specs.Lemmas.Traits.Clone use equal_appends, equal_clones
+from Rattle.core.specs.Numbers.F64.Plain use is_finite
 from Rattle.core.specs.Text.Utf8 use IsScalar, IsUtf8, encode
+from Rattle.core.specs.Traits.Cmp use text_eq
 from RattleOwnership.References use RefValue
 from native.Bool use eqb
 from native.List use drop, length, take
-from std.Bool use Bool, false, true, ◌&&◌
+from std.Bool use Bool, cond, false, true, ◌&&◌
 from std.List use List, [], ◌++◌, ◌∷◌
 from std.Logic use inl, inr, ◌⊎◌
 from std.Option use Option, none, some
 from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
 
+-- ---- Finding a member
+
+pub tree-impl-Json-get-loop-key-preserved : needs.tree-impl-Json-get-loop-key-preserved-goal {𝓁}
+tree-impl-Json-get-loop-key-preserved known =
+    let name = known.args.name.now in
+    let it = known.in-Some.field-0.now in
+    let left = known.borrow-next.new in
+    let before = found_before known.loop-key.found in
+    let first : known.loop-key.key-iterator ≡ it ∷ left =
+      grind only (known.next.ensures.value, known.in-Some.is) in
+    let same : known.eq.result ≡ texts_same it.0 name =
+      known.eq.ensures.value
+      ∙ ap (λ key. text_eq key name) known.as_str.ensures.value
+      ∙ texts-agree it.0 name in
+    let found : found_before known.if-eq.found ≡ cond known.eq.result (some it.1) before =
+      elim known.if-eq.branch [
+        | inl way ↦
+            ap found_before way.found-is ∙ ap (λ is. cond is (some it.1) before) (sym way.if-eq.is)
+        | inr way ↦
+            ap found_before way.found-is ∙ ap (λ is. cond is (some it.1) before) (sym way.if-eq.is)
+      ] in
+    member-seen name it known.loop-key.key-iterator left known.eq.result before
+      (found_before known.if-eq.found) (last name none (Members-back known.in-Object.field-0)) first
+      same found known.loop-key.invariant
+
 -- ---- Numbers
+
+pub number-impl-Number-from_f64-returns : needs.number-impl-Number-from_f64-returns-goal {𝓁}
+number-impl-Number-from_f64-returns known =
+    let value = known.args.value in
+    elim known.if-is_finite.branch [
+      | inl way ↦
+          let finite : is_finite value ≡ true =
+            sym known.is_finite.ensures.value ∙ way.if-is_finite.is in
+          let shown = way.to_string.ensures.value in
+          subst (Shows value) (sym way.value-is) (finite, shown,
+            subst IsNumber (sym shown) (float-number value known.ranges.value.0 finite))
+      | inr way ↦
+          subst (Shows value) (sym way.value-is)
+            (sym known.is_finite.ensures.value ∙ way.if-is_finite.is)
+    ]
+
+pub number-impl-Number-as_f64-returns : needs.number-impl-Number-as_f64-returns-goal {𝓁}
+number-impl-Number-as_f64-returns known =
+    known.ok.ensures.value
+    ∙ parsed-float known.deref.result.now known.parse.result known.parse.ensures.value
+    ∙ ap nearest known.deref.ensures.value
+
+pub number-impl-From-i64-for-Number-from-returns :
+    needs.number-impl-From-i64-for-Number-from-returns-goal {𝓁}
+number-impl-From-i64-for-Number-from-returns known =
+    let shown = known.to_string.ensures.value in
+    (shown, subst IsNumber (sym shown) (integer-number known.args.value))
+
+pub number-impl-From-u64-for-Number-from-returns :
+    needs.number-impl-From-u64-for-Number-from-returns-goal {𝓁}
+number-impl-From-u64-for-Number-from-returns known =
+    let shown = known.to_string.ensures.value in
+    (shown, subst IsNumber (sym shown) (natural-number known.args.value))
 
 pub number-impl-Number-new-returns : needs.number-impl-Number-new-returns-goal {𝓁}
 number-impl-Number-new-returns known =

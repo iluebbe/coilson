@@ -7,12 +7,14 @@ from Rattle.coilson.crate.invariants.Loops use
     InArray, InObject, InString, ItemsFitIn, MembersFitIn, OutArray, OutObject, OutString,
     SameItems, SameMembers
 from Rattle.coilson.crate.invariants.Sizes use size
+from Rattle.coilson.specs.Find use last, seen as found_before
 from Rattle.coilson.specs.Number use skip_digits
 from Rattle.coilson.specs.Read use skip_space
-from Rattle.coilson.types use tree-Json as Json
+from Rattle.coilson.types use tree-Json as Json, tree-Json-Object-pair-list-back as Members-back
 from RattleOwnership.References use MutValue, RefValue
 from native.List use length
 from std.List use List, ◌++◌
+from std.Option use none
 from std.Path use ◌≡◌
 use Rattle.coilson.crate.given {𝓁} as given
 
@@ -58,6 +60,14 @@ read-object-size text _ = 2 * length text.now + 1
 
 abbrev pub tree-Json-impl-Drop-drop-size : Json → ℕ
 tree-Json-impl-Drop-drop-size = size
+
+-- What is found in the members that are left, after what was found before, is what is found in them all.
+abbrev pub tree-impl-Json-get : given.tree-impl-Json-get-given
+tree-impl-Json-get = record {
+  loop-key = λ now.
+      last now.name.now (found_before now.found) (Members-back now.key-iterator)
+      ≡ last now.name.now none (Members-back now.members.now);
+}
 
 abbrev pub tree-impl-Clone-for-Json-clone-size : RefValue Json → ℕ
 tree-impl-Clone-for-Json-clone-size self = size self.now
