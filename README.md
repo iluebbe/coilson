@@ -27,7 +27,9 @@ Every function of the library ends and doesn't panic, which Rattle proves too. I
 - **Numbers keep their text**, so none is rounded. `as_i64`, `as_u64` and `as_f64` convert them. `==` compares the texts, so `1.0` isn't `1`.
 - **Objects keep their order and repeated names.** `get` takes the last of them. `==` compares the order too.
 - **Strings are UTF-8.** Invalid bytes and half a surrogate pair, like `"\ud834"`, are refused.
-- **Arrays and objects nest up to 128 deep**, so that a hostile text can't use up the stack.
+- **Arrays and objects nest up to 128 deep**, so that a hostile text can't use up the stack. serde_json stops at 127.
+- **A number is read whatever its size.** `1e400` is a number here, and `as_f64` makes it infinite. serde_json refuses that text.
+- **A byte order mark is refused**, since RFC 8259 doesn't require taking one.
 
 It gives a tree. It can't fill your own structs, as serde does.
 
